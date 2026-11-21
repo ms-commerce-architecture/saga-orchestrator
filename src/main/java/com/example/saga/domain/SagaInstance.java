@@ -3,22 +3,16 @@ package com.example.saga.domain;
 
 import com.example.saga.domain.Enum.SagaStatus;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import java.time.Instant;
 
-
-@Entity
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(
         name = "saga_instances",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_saga_order_number",
-                        columnNames = "order_number"
-                )
-        }
+        uniqueConstraints = @UniqueConstraint(name = "uk_saga_order_number", columnNames = "order_number")
 )
 public class SagaInstance {
 
@@ -26,10 +20,7 @@ public class SagaInstance {
     @Column(name = "saga_id", nullable = false, length = 36)
     private String sagaId;
 
-    @Column(name = "order_number",
-            nullable = false,
-            unique = true,
-            length = 100)
+    @Column(name = "order_number", nullable = false, length = 100)
     private String orderNumber;
 
     @Enumerated(EnumType.STRING)
@@ -39,38 +30,42 @@ public class SagaInstance {
     @Column(name = "current_step", length = 100)
     private String currentStep;
 
-
     @Column(name = "request_payload", columnDefinition = "JSON")
     private String requestPayload;
-    @Column(name = "failure_reason",length = 1000)
+
+    @Column(name = "failure_reason", length = 1000)
     private String failureReason;
 
     @Version
     @Column(nullable = false)
     private Long version;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-
-
-    public SagaInstance(String sagaId, String orderNumber) {
+    public SagaInstance(String sagaId, String orderNumber, String requestPayload) {
         this.sagaId = sagaId;
         this.orderNumber = orderNumber;
+        this.requestPayload = requestPayload;
         this.status = SagaStatus.STARTED;
         this.currentStep = "START";
         this.createdAt = Instant.now();
         this.updatedAt = this.createdAt;
     }
 
-    public void transitionTo(
-            SagaStatus status,
-            String currentStep) {
+    public void transitionTo(SagaStatus newStatus, String step) {
+        this.status = newStatus;
+        this.currentStep = step;
+        this.updatedAt = Instant.now();
+    }
 
-        this.status = status;
-        this.currentStep = currentStep;
+    public void fail(String reason) {
+        this.status = SagaStatus.FAILED;
+        this.currentStep = "FAILED";
+        this.failureReason = reason;
         this.updatedAt = Instant.now();
     }
 }

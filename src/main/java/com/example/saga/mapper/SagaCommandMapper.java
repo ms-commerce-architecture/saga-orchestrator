@@ -32,8 +32,8 @@ public interface SagaCommandMapper {
     @Mapping(target = "sagaId" , source = "saga.sagaId")
     @Mapping(target = "orderNumber",source = "saga.orderNumber")
     @Mapping(target = "reason", source = "reason")
-    ReleasesStockCommand releaseStock(SagaInstance saga , StartSagaRequest request);
-    
+    ReleasesStockCommand releaseStock(SagaInstance saga , String reason);
+
     @Mapping(target = "commandId",expression = "java(UUID.randomUUID().toString())")
     ConfirmOrderCommand confirmOrder(SagaInstance saga);
 
