@@ -92,7 +92,7 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
     }
 
     private void onStockReserved(SagaInstance saga){
-        if (!isIn(saga,SagaStatus.WAITING_FOR_STOCK)) {
+        if (isIn(saga, SagaStatus.WAITING_FOR_STOCK)) {
             return;
         }
 
@@ -103,7 +103,7 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
 
 
     private void onStockReservationFailed(SagaInstance saga,SagaEvent event){
-        if (!isIn(saga,SagaStatus.WAITING_FOR_STOCK)) {
+        if (isIn(saga, SagaStatus.WAITING_FOR_STOCK)) {
             return;
         }
         saga.fail(reasonOrDefault(event,STOCK_RESERVATION_FAILED_REASON));
@@ -111,7 +111,7 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
     }
 
     private void onPaymentCompleted(SagaInstance saga){
-        if (!isIn(saga, SagaStatus.WAITING_FOR_PAYMENT)){
+        if (isIn(saga, SagaStatus.WAITING_FOR_PAYMENT)){
             return;
         }
         saga.transitionTo(SagaStatus.WAITING_FOR_ORDER_CONFIRMATION,SagaStep.CONFIRM_ORDER.name());
@@ -120,7 +120,7 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
 
 
     private void onPaymentFailed(SagaInstance saga, SagaEvent event){
-        if (!isIn(saga,SagaStatus.WAITING_FOR_PAYMENT)){
+        if (isIn(saga, SagaStatus.WAITING_FOR_PAYMENT)){
             return;
         }
         saga.transitionTo(SagaStatus.COMPENSATING, SagaStep.RESERVE_STOCK.name());
@@ -128,7 +128,7 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
     }
 
     private void onStockReleased(SagaInstance saga){
-        if (!isIn(saga,SagaStatus.COMPENSATING)){
+        if (isIn(saga, SagaStatus.COMPENSATING)){
             return;
         }
         saga.fail(COMPENSATED_REASON);
@@ -136,27 +136,27 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
     }
 
     private void onStockReleaseFailed(SagaInstance saga) {
-        if (!isIn(saga, SagaStatus.COMPENSATING)) {
+        if (isIn(saga, SagaStatus.COMPENSATING)) {
             return;
         }
-        // Keep the Saga visibly unresolved for operator repair/retry; do not claim it was compensated.
+
         log.warn("Stock release failed for saga {} (order {}); manual retry required",
                 saga.getSagaId(), saga.getOrderNumber());
         saga.transitionTo(SagaStatus.COMPENSATING, SagaStep.RETRY_RELEASE_STOCK.name());
     }
 
     private void onOrderConfirmed(SagaInstance saga) {
-        if (!isIn(saga, SagaStatus.WAITING_FOR_ORDER_CONFIRMATION)) {
+        if (isIn(saga, SagaStatus.WAITING_FOR_ORDER_CONFIRMATION)) {
             return;
         }
         saga.transitionTo(SagaStatus.COMPLETED, SagaStep.COMPLETED.name());
     }
 
     private void onOrderConfirmationFailed(SagaInstance saga) {
-        if (!isIn(saga, SagaStatus.WAITING_FOR_ORDER_CONFIRMATION)) {
+        if (isIn(saga, SagaStatus.WAITING_FOR_ORDER_CONFIRMATION)) {
             return;
         }
-        // Payment may already be captured, so this needs reconciliation, not a plain rollback.
+
         log.error("Order confirmation failed for saga {} (order {}); payment reconciliation required",
                 saga.getSagaId(), saga.getOrderNumber());
         saga.transitionTo(SagaStatus.COMPENSATING, SagaStep.PAYMENT_RECONCILIATION_REQUIRED.name());
@@ -164,9 +164,11 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
 
     private boolean isIn(SagaInstance saga, SagaStatus expected){
         if (saga.getStatus() == expected ){
-            return true;
+            return false;
         }
-        return false;
+        log.debug("Ignoring event for saga {}: status is {}, expected {}",
+                saga.getSagaId(), saga.getStatus(), expected);
+        return true;
     }
 
     private static  String reasonOrDefault(SagaEvent event,String defaultReason){

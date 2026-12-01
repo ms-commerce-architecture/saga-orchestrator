@@ -33,3 +33,8 @@ build/
 .vscode/
 # MySQL data volume
 mysql/
+
+# Local environment variables
+.env
+.env.*
+!.env.example
