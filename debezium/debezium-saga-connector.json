@@ -3,27 +3,32 @@
   "config": {
     "connector.class": "io.debezium.connector.mysql.MySqlConnector",
     "tasks.max": "1",
-    "database.hostname": "mysql",
+
+    "database.hostname": "mysql_saga",
     "database.port": "3306",
     "database.user": "${MYSQL_DEBEZIUM_USER}",
     "database.password": "${MYSQL_DEBEZIUM_PASSWORD}",
     "database.server.id": "184055",
+
     "topic.prefix": "commerce-saga",
     "database.include.list": "saga_orchestrator",
     "table.include.list": "saga_orchestrator.saga_outbox",
     "snapshot.mode": "no_data",
-    "schema.history.internal.kafka.bootstrap.servers": "broker:299092",
-    "schema.history.internal.kafka,topic": "schema-history.saga",
+
+    "schema.history.internal.kafka.bootstrap.servers": "broker:29092",
+    "schema.history.internal.kafka.topic": "schema-history.saga",
+
     "transforms": "outbox",
     "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-    "transforms.outbox.route.by.field": "type",
+    "transforms.outbox.route.by.field": "aggregatetype",
     "transforms.outbox.route.topic.replacement": "${routedByValue}",
-    "transforms.outbox.table,field.event.id": "id",
+
+    "transforms.outbox.table.field.event.id": "id",
     "transforms.outbox.table.field.event.key": "aggregateid",
-    "transforms.outbox.table.fields.event.type": "type",
-    "transforms.outbox.fields.event.payload": "payload",
+    "transforms.outbox.table.field.event.type": "type",
+    "transforms.outbox.table.field.event.payload": "payload",
+
     "key.converter": "org.apache.kafka.connect.storage.StringConverter",
     "value.converter": "org.apache.kafka.connect.converters.ByteArrayConverter"
-
   }
 }

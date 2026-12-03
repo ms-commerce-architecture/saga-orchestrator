@@ -18,16 +18,16 @@ import java.util.UUID;
 public class SagaOutbox {
 
     @Id
-    @Column(nullable = false, length = 30)
+    @Column(nullable = false, length = 36)
     private String id;
 
-    @Column(name = "aggregatetype", nullable = false)
+    @Column(name = "aggregatetype", nullable = false, length = 255)
     private String aggregatetype;
 
-    @Column(name = "aggregateid", nullable = false)
+    @Column(name = "aggregateid", nullable = false, length = 255)
     private String aggregateid;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 255)
     private String type;
 
     @Column(nullable = false, columnDefinition = "json")
@@ -37,13 +37,14 @@ public class SagaOutbox {
     private Instant createdAt;
 
     public SagaOutbox(
-            String aggregateid,
+            String topic,
+            String sagaId,
             String type,
-            String payload) {
-
+            String payload
+    ) {
         this.id = UUID.randomUUID().toString();
-        this.aggregatetype = "saga";
-        this.aggregateid = aggregateid;
+        this.aggregatetype = topic;
+        this.aggregateid = sagaId;
         this.type = type;
         this.payload = payload;
         this.createdAt = Instant.now();

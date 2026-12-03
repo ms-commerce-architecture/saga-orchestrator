@@ -68,12 +68,9 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
             return;
         }
         Optional<SagaInstance> saga= sagas.findById(event.sagaId());
-        if (saga.isPresent()) {
+        
             dispatch(type,saga.get(),event);
-        }else {
-            log.warn("Event {} ({}) references unknown saga {}; ignoring",
-                    event.eventId(), event.type(), event.sagaId());
-        }
+
         processed.save(new ProcessedMessage(event.eventId()));
 
     }
@@ -182,7 +179,20 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
 
     }
 
-    private void emit(SagaInstance saga, CommandType type,Object payload) {
-        outbox.save(new SagaOutbox(saga.getOrderNumber(),type.getWireName(),codec.write(payload)));
+
+    private void emit(SagaInstance saga, CommandType type, Object payload) {
+        String topic = switch (type) {
+            case RESERVE_STOCK, RELEASE_STOCK -> "inventory-commands";
+            case PROCESS_PAYMENT -> "payment-commands";
+            case CONFIRM_ORDER, REJECT_ORDER -> "order-commands";
+        };
+
+        outbox.save(new SagaOutbox(
+                topic,
+                saga.getSagaId(),
+                type.getWireName(),
+                codec.write(payload)
+        ));
     }
+
 }
