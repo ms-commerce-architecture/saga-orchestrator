@@ -28,6 +28,14 @@ public interface SagaCommandMapper {
     @Mapping(target = "idempotencyKey" , source = "saga.sagaId")
     ProcessPaymentCommand processPayment(SagaInstance saga , StartSagaRequest request);
 
+    @Mapping(target = "commandId", expression = "java(UUID.randomUUID().toString())")
+    @Mapping(target = "sagaId", source = "saga.sagaId")
+    @Mapping(target = "orderNumber", source = "saga.orderNumber")
+    @Mapping(target = "customerId", source = "request.customerId")
+    @Mapping(target = "amount", source = "request.amount")
+    @Mapping(target = "reason", source = "reason")
+    RefundOrVoidPaymentCommand refundOrVoidPayment(SagaInstance saga, StartSagaRequest request, String reason);
+
     @Mapping(target = "commandId" ,expression = "java(UUID.randomUUID().toString())")
     @Mapping(target = "sagaId" , source = "saga.sagaId")
     @Mapping(target = "orderNumber",source = "saga.orderNumber")

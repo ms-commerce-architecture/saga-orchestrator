@@ -1,5 +1,5 @@
 CREATE TABLE  saga_instances(
-    saga_id VARCHAR(30) NOT NULL PRIMARY KEY ,
+    saga_id VARCHAR(36) NOT NULL PRIMARY KEY ,
     order_number VARCHAR(100) NOT NULL ,
     saga_status VARCHAR(40) NOT NULL ,
     current_step VARCHAR(100),
@@ -14,7 +14,7 @@ CREATE TABLE  saga_instances(
 
 
 CREATE TABLE saga_outbox(
-    id VARCHAR(30) NOT NULL  PRIMARY KEY ,
+    id VARCHAR(36) NOT NULL  PRIMARY KEY ,
     aggregatetype VARCHAR(255) NOT NULL ,
     aggregateid VARCHAR(255) NOT NULL ,
     type VARCHAR(255) NOT NULL ,

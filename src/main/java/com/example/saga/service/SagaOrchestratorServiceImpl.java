@@ -35,6 +35,7 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
     private static final String STOCK_RESERVATION_FAILED_REASON="Stock reservation failed";
     private static final  String PAYMENT_FAILED_REASON="Payment failed";
     private static final String COMPENSATED_REASON= "Payment failed; inventory reservation released";
+    private static final String ORDER_CONFIRMATION_FAILED_REASON = "Order confirmation failed; payment refunded";
 
     private final ProcessedMessageRepository processed;
     private final SagaInstanceRepository sagas;
@@ -67,9 +68,14 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
             log.debug("Duplicate event{} ignored", event.eventId());
             return;
         }
-        Optional<SagaInstance> saga= sagas.findById(event.sagaId());
-        
-            dispatch(type,saga.get(),event);
+        Optional<SagaInstance> saga = sagas.findById(event.sagaId());
+        if (saga.isEmpty()) {
+            log.warn("Ignoring event {} for unknown saga {}", event.eventId(), event.sagaId());
+            processed.save(new ProcessedMessage(event.eventId()));
+            return;
+        }
+
+        dispatch(type, saga.get(), event);
 
         processed.save(new ProcessedMessage(event.eventId()));
 
@@ -84,7 +90,9 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
             case STOCK_RELEASED -> onStockReleased(saga);
             case STOCK_RELEASE_FAILED -> onStockReleaseFailed(saga);
             case ORDER_CONFIRMED -> onOrderConfirmed(saga);
-            case ORDER_CONFIRMATION_FAILED -> onOrderConfirmationFailed(saga);
+            case ORDER_CONFIRMATION_FAILED -> onOrderConfirmationFailed(saga, event);
+            case PAYMENT_REFUNDED -> onPaymentRefunded(saga);
+            case PAYMENT_REFUND_FAILED -> onPaymentRefundFailed(saga, event);
         }
     }
 
@@ -140,6 +148,7 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
         log.warn("Stock release failed for saga {} (order {}); manual retry required",
                 saga.getSagaId(), saga.getOrderNumber());
         saga.transitionTo(SagaStatus.COMPENSATING, SagaStep.RETRY_RELEASE_STOCK.name());
+        emit(saga, CommandType.RELEASE_STOCK, commands.releaseStock(saga, "Retry stock release"));
     }
 
     private void onOrderConfirmed(SagaInstance saga) {
@@ -149,14 +158,37 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
         saga.transitionTo(SagaStatus.COMPLETED, SagaStep.COMPLETED.name());
     }
 
-    private void onOrderConfirmationFailed(SagaInstance saga) {
+    private void onOrderConfirmationFailed(SagaInstance saga, SagaEvent event) {
         if (isIn(saga, SagaStatus.WAITING_FOR_ORDER_CONFIRMATION)) {
             return;
         }
 
-        log.error("Order confirmation failed for saga {} (order {}); payment reconciliation required",
+        saga.transitionTo(SagaStatus.COMPENSATING, SagaStep.REFUND_PAYMENT.name());
+        StartSagaRequest request = codec.read(saga.getRequestPayload(), StartSagaRequest.class);
+        emit(saga, CommandType.REFUND_OR_VOID_PAYMENT,
+                commands.refundOrVoidPayment(saga, request, reasonOrDefault(event, "Order confirmation failed")));
+    }
+
+    private void onPaymentRefunded(SagaInstance saga) {
+        if (isIn(saga, SagaStatus.COMPENSATING) ||
+                !(SagaStep.REFUND_PAYMENT.name().equals(saga.getCurrentStep()) ||
+                  SagaStep.RETRY_REFUND_PAYMENT.name().equals(saga.getCurrentStep()))) {
+            return;
+        }
+        saga.fail(ORDER_CONFIRMATION_FAILED_REASON);
+        emit(saga, CommandType.REJECT_ORDER, commands.rejectOrder(saga));
+    }
+
+    private void onPaymentRefundFailed(SagaInstance saga, SagaEvent event) {
+        if (isIn(saga, SagaStatus.COMPENSATING)) {
+            return;
+        }
+        log.warn("Payment refund failed for saga {} (order {}); scheduling durable retry",
                 saga.getSagaId(), saga.getOrderNumber());
-        saga.transitionTo(SagaStatus.COMPENSATING, SagaStep.PAYMENT_RECONCILIATION_REQUIRED.name());
+        saga.transitionTo(SagaStatus.COMPENSATING, SagaStep.RETRY_REFUND_PAYMENT.name());
+        StartSagaRequest request = codec.read(saga.getRequestPayload(), StartSagaRequest.class);
+        emit(saga, CommandType.REFUND_OR_VOID_PAYMENT,
+                commands.refundOrVoidPayment(saga, request, reasonOrDefault(event, "Retry payment refund")));
     }
 
     private boolean isIn(SagaInstance saga, SagaStatus expected){
@@ -173,9 +205,14 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
     }
 
     private static  void validate(SagaEvent event){
-        if (event == null || event.eventId() == null || event.sagaId() == null || event.type() == null) {
-            throw new IllegalArgumentException("eventId, sagaId and type are required");
+        if (event == null || isBlank(event.eventId()) || isBlank(event.sagaId()) || isBlank(event.type())) {
+            throw new IllegalArgumentException("eventId, sagaId and type must be non-blank");
         }
+        SagaEventType.fromWireName(event.type());
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
 
     }
 
@@ -183,7 +220,7 @@ public  class SagaOrchestratorServiceImpl implements SagaOrchestratorService{
     private void emit(SagaInstance saga, CommandType type, Object payload) {
         String topic = switch (type) {
             case RESERVE_STOCK, RELEASE_STOCK -> "inventory-commands";
-            case PROCESS_PAYMENT -> "payment-commands";
+            case PROCESS_PAYMENT, REFUND_OR_VOID_PAYMENT -> "payment-commands";
             case CONFIRM_ORDER, REJECT_ORDER -> "order-commands";
         };
 

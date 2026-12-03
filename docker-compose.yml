@@ -1,6 +1,6 @@
 
 services:
-  mysql:
+  mysql_saga:
     image: mysql:9.3
     container_name: mysql_saga
     restart: unless-stopped

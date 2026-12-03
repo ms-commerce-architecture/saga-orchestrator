@@ -18,7 +18,7 @@ import java.time.Instant;
 public class SagaInstance {
 
     @Id
-    @Column(name = "saga_id", nullable = false, length = 30)
+    @Column(name = "saga_id", nullable = false, length = 36)
     private String sagaId;
 
     @Column(name = "order_number", nullable = false, length = 100)

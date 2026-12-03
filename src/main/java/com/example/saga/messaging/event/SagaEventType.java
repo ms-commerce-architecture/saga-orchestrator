@@ -13,7 +13,9 @@ public enum SagaEventType {
     STOCK_RELEASED("StockReleased"),
     STOCK_RELEASE_FAILED("StockReleaseFailed"),
     ORDER_CONFIRMED("OrderConfirmed"),
-    ORDER_CONFIRMATION_FAILED("OrderConfirmationFailed");
+    ORDER_CONFIRMATION_FAILED("OrderConfirmationFailed"),
+    PAYMENT_REFUNDED("PaymentRefunded"),
+    PAYMENT_REFUND_FAILED("PaymentRefundFailed");
 
     private static final Map<String, SagaEventType> BY_WIRE_NAME = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(SagaEventType::wireName, Function.identity()));
