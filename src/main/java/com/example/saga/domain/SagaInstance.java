@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import java.time.Instant;
 
+@Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(
@@ -17,7 +18,7 @@ import java.time.Instant;
 public class SagaInstance {
 
     @Id
-    @Column(name = "saga_id", nullable = false, length = 36)
+    @Column(name = "saga_id", nullable = false, length = 30)
     private String sagaId;
 
     @Column(name = "order_number", nullable = false, length = 100)

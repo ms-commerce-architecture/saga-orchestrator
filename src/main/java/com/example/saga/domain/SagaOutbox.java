@@ -18,7 +18,7 @@ import java.util.UUID;
 public class SagaOutbox {
 
     @Id
-    @Column(nullable = false, length = 36)
+    @Column(nullable = false, length = 30)
     private String id;
 
     @Column(name = "aggregatetype", nullable = false)

@@ -16,7 +16,7 @@ import java.time.Instant;
 public class ProcessedMessage {
 
     @Id
-    @Column(name = "message_id", nullable = false, length = 160)
+    @Column(name = "message_id", nullable = false, length = 100)
     private String messageId;
 
     @Column(name = "processed_at", nullable = false)
